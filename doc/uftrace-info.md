@@ -66,6 +66,7 @@ This command shows information like below:
     # exit status         : exited with code: 0
     # elapsed time        : 0.003219479 sec
     # cpu time            : 0.003 / 0.000 sec (sys / user)
+    # parallelism         : 1.00 (avg)
     # context switch      : 1 / 1 (voluntary / involuntary)
     # max rss             : 3104 KB
     # page fault          : 0 / 169 (major / minor)

@@ -38,6 +38,21 @@ struct fill_handler_arg {
 	char buf[PATH_MAX];
 };
 
+static double calc_parallelism_avg(const struct uftrace_info *info)
+{
+    if (info == NULL || info->elapsed_time == NULL)
+        return 0.0;
+
+    double elapsed_sec = strtod(info->elapsed_time, NULL);
+    if (elapsed_sec <= 0.0)
+        return 0.0;
+
+    double par = (info->stime + info->utime) / elapsed_sec;
+    if (par < 0.0)
+        par = 0.0;
+    return par;
+}
+
 static char *copy_info_str(char *src)
 {
 	char *dst = xstrdup(src);
@@ -1160,6 +1175,15 @@ void process_uftrace_info(struct uftrace_data *handle, struct uftrace_opts *opts
 			info->major_fault, info->minor_fault);
 		process(data, "# %-20s: %ld / %ld (read / write)\n", "disk iops", info->rblock,
 			info->wblock);
+
+		/* parallelism metric: average cores used = (sys+user cpu time)/elapsed time */
+		if (info_mask & RECORD_DATE) {
+			double par = calc_parallelism_avg(info);
+			if (handle->info.nr_cpus_online > 0 && par > handle->info.nr_cpus_online)
+				par = handle->info.nr_cpus_online;
+			if (par > 0.0)
+				process(data, "# %-20s: %.2f (avg)\n", "parallelism", par);
+		}
 	}
 
 	snprintf(buf, sizeof(buf), "%s/note.txt", opts->dirname);
@@ -1334,5 +1358,24 @@ TEST_CASE(info_command)
 
 	release_test_data(&opts, &handle);
 	return TEST_OK;
+}
+
+TEST_CASE(info_parallelism_calc)
+{
+    struct uftrace_info info = {
+        .stime = 1.0,
+        .utime = 3.0,
+        .elapsed_time = "2.0 sec",
+    };
+
+    double par = calc_parallelism_avg(&info);
+    /* Expect (1+3)/2 = 2.0 */
+    TEST_EQ((int)(par * 1000), 2000);
+
+    info.elapsed_time = "0.0 sec";
+    par = calc_parallelism_avg(&info);
+    TEST_EQ((int)(par * 1000), 0);
+
+    return TEST_OK;
 }
 #endif /* UNIT_TEST */
